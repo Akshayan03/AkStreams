@@ -6,7 +6,7 @@ import {VideoPlayer} from './VideoPlayer';
 import {AddSourceForm} from './SourceManager';
 import {EventStatus,LIVE_LABEL,Logo,hasScore} from './ui';
 
-const KIND_LABEL={hls:'HLS',youtube:'YouTube',external:'External'} as const;
+const KIND_LABEL={hls:'HLS',youtube:'YouTube',external:'External',embed:'Public player'} as const;
 const RESULT_LABEL:Record<ProviderResult['status'],string>={ok:'Searched',partial:'Partly searched',skipped:'Skipped','not-configured':'Not configured',error:'Error'};
 const resultLabel=(r:ProviderResult)=>r.status==='ok'&&!r.count?'Searched · no match':RESULT_LABEL[r.status];
 
@@ -19,14 +19,29 @@ export function WatchView({eventId,initialEvent,liveEvent,resolution,sourcesErro
   const [adding,setAdding]=useState(false);
   const sources=resolution?.sources??[];
   useEffect(()=>{ setActive(null);setAdding(false); },[eventId]);
-  // If a refresh drops the active source, stop playing it.
-  useEffect(()=>{ if(active&&resolution&&!resolution.sources.some(s=>s.id===active.id)) setActive(null); },[resolution,active]);
+  // Persist IDs only, never upstream URLs or query tokens. Refresh adopts new URLs for the same feed.
+  useEffect(()=>{
+    if(!resolution||resolution.event.id!==eventId) return;
+    let remembered='';
+    try { remembered=JSON.parse(localStorage.getItem('akstreams:selected-feeds')||'{}')[eventId]||''; } catch { /* storage optional */ }
+    setActive(previous=>resolution.sources.find(s=>s.id===(previous?.id||remembered))||null);
+  },[resolution,eventId]);
+  function pick(source:Source) {
+    setActive(source);
+    try {
+      const saved=JSON.parse(localStorage.getItem('akstreams:selected-feeds')||'{}');
+      delete saved[eventId];saved[eventId]=source.id;
+      localStorage.setItem('akstreams:selected-feeds',JSON.stringify(Object.fromEntries(Object.entries(saved).slice(-50))));
+    } catch { /* storage optional */ }
+    if(source.provenance==='public-catalog'&&Date.now()-Date.parse(source.checkedAt||'')>90_000) onRefreshSources();
+  }
   const mine=sources.filter(s=>s.status==='playable'&&s.provenance==='owner');
   const official=sources.filter(s=>s.status==='playable'&&s.provenance==='official-feed');
-  const matched=sources.filter(s=>s.status==='playable'&&!s.isTest&&s.provenance!=='owner'&&s.provenance!=='official-feed');
+  const publicFeeds=sources.filter(s=>s.provenance==='public-catalog');
+  const matched=sources.filter(s=>s.provenance!=='public-catalog'&&s.status==='playable'&&!s.isTest&&s.provenance!=='owner'&&s.provenance!=='official-feed');
   const candidates=sources.filter(s=>s.status==='candidate');
   const tests=sources.filter(s=>s.isTest);
-  const ordered=[...mine,...official,...matched,...tests,...candidates];
+  const ordered=[...publicFeeds,...mine,...official,...matched,...tests,...candidates];
   const activeIndex=active?ordered.findIndex(s=>s.id===active.id):-1;
   const next=activeIndex>=0&&activeIndex<ordered.length-1?ordered[activeIndex+1]:null;
   const results=resolution?.providerResults??[];
@@ -47,17 +62,17 @@ export function WatchView({eventId,initialEvent,liveEvent,resolution,sourcesErro
           <h1 className="watch-title"><span className="team"><Logo name={event.home} url={event.homeLogo}/>{event.home}</span>
             {hasScore(event)?<span className="watch-score" aria-label={`Score ${event.homeScore} to ${event.awayScore}`}>{event.homeScore}<small>:</small>{event.awayScore}</span>:<span className="versus">vs</span>}
             <span className="team"><Logo name={event.away} url={event.awayLogo}/>{event.away}</span></h1>
-          <p className="muted">{formatKickoff(event.kickoff)}{event.venue?` · ${event.venue}`:''}{event.status==='live'&&!event.isDemo?' · score refreshes every 30s':''}</p>
+          <p className="muted">{formatKickoff(event.kickoff)}{event.catalog?` · ${event.catalog} catalog · game status unverified`:''}{event.venue?` · ${event.venue}`:''}{event.status==='live'&&!event.isDemo?' · score refreshes every 30s':''}</p>
         </div>
         <EventStatus event={event}/>
       </div>
       <div className="watch-layout">
         <div className="player-column">
-          <div className="video-box"><VideoPlayer source={active} hasNext={Boolean(next)} onNext={()=>next&&setActive(next)}/></div>
+          <div className="video-box"><VideoPlayer source={active} hasNext={Boolean(next)} onNext={()=>next&&pick(next)} onResolve={onRefreshSources}/></div>
           {active&&<div className={`source-explainer ${active.status==='candidate'||active.isTest?'warn':''}`}>
-            <Info size={16}/><div><strong>{active.title}</strong><div>{active.reason}</div><small>Provider: {active.provider}{active.origin&&active.origin!==active.provider?` · ${active.origin}`:''} · {KIND_LABEL[active.kind]} · match confidence {active.confidence}%</small></div>
+            <Info size={16}/><div><strong>{active.title}</strong><div>{active.reason}</div><small>{active.availability?`Availability: ${active.availability} · `:''}Provider: {active.provider}{active.origin&&active.origin!==active.provider?` · ${active.origin}`:''} · {KIND_LABEL[active.kind]} · match confidence {active.confidence}%</small>{active.catalogUrl&&<a href={active.catalogUrl} target="_blank" rel="noopener noreferrer">Catalog listing <ExternalLink size={12}/></a>}</div>
           </div>}
-          <div className="info-strip"><ShieldCheck size={16}/><span>AKStreams only lists official feeds and sources you configured. Each provider decides rights, sign-in and regional availability, and nothing is bypassed.</span></div>
+          <div className="info-strip"><ShieldCheck size={16}/><span>Public catalogs, official feeds and your imports. Third-party rights and playback are unverified. Sign-in, regional and player restrictions still apply.</span></div>
           {resolution?.watch&&!event.isDemo&&<WhereToWatch watch={resolution.watch}/>}
         </div>
         <aside className="source-panel" aria-labelledby="sources-title">
@@ -70,16 +85,17 @@ export function WatchView({eventId,initialEvent,liveEvent,resolution,sourcesErro
           {!event.isDemo&&(adding
             ?<AddSourceForm eventId={event.id} eventLabel={eventLabel} onCancel={()=>setAdding(false)} onAdded={()=>{ setAdding(false); onRefreshSources(); }}/>
             :<button className="secondary-button add-source-button" onClick={()=>setAdding(true)}><Plus size={14}/> Add source for this game</button>)}
-          <SourceGroup title="Added by you" note="You attached these to this game and confirmed you're authorized." list={mine} active={active} onPick={setActive}/>
-          <SourceGroup title="Official free broadcasts" note="Official channel video whose title names both teams. Check the live/replay label." list={official} active={active} onPick={setActive}/>
-          <SourceGroup title="Matched to this game" note="Both team names appear in the broadcast or playlist title. Not a guarantee it plays." list={matched} active={active} onPick={setActive}/>
-          <SourceGroup title="Player test streams" note="Public sample video for checking playback. Not this game." list={tests} active={active} onPick={setActive}/>
-          <SourceGroup title="Unconfirmed channels" note="A channel named like an announced broadcaster. The game is NOT confirmed on it." list={candidates} active={active} onPick={setActive}/>
+          <SourceGroup title="Public game feeds" note="Matched teams, competition and start time. Current public players are external-only because they refuse safe embedding. Rights and external playback are unverified." list={publicFeeds} active={active} onPick={pick}/>
+          <SourceGroup title="Added by you" note="You attached these to this game and confirmed you're authorized." list={mine} active={active} onPick={pick}/>
+          <SourceGroup title="Official free broadcasts" note="Official channel video whose title names both teams. Check the live/replay label." list={official} active={active} onPick={pick}/>
+          <SourceGroup title="Matched to this game" note="Both team names appear in the broadcast or playlist title. Not a guarantee it plays." list={matched} active={active} onPick={pick}/>
+          <SourceGroup title="Player test streams" note="Public sample video for checking playback. Not this game." list={tests} active={active} onPick={pick}/>
+          <SourceGroup title="Unconfirmed channels" note="A channel named like an announced broadcaster. The game is NOT confirmed on it." list={candidates} active={active} onPick={pick}/>
           {resolution&&!sourcesLoading&&!sources.length&&<div className="no-source">
             <WifiOff size={26}/>
             <strong>{nothingConfigured?'No source providers configured':failed.length===results.length?'Source search failed':'No source found for this game'}</strong>
             <p>{nothingConfigured
-              ?'AKStreams finds streams only through official feeds and providers you set up. None are configured yet, so nothing can be searched.'
+              ?'AKStreams searches public catalogs, official feeds and providers you set up. None are configured yet, so nothing can be searched.'
               :failed.length===results.length?'Every provider failed, so it is unknown whether a source exists. Try again shortly.'
               :`The available providers were searched and none listed this game${failed.length?` (${failed.length} failed)`:''}. A scheduled game does not mean there is a free stream. See "Where to watch" for the official broadcasters.`}</p>
             <button className="link-button" onClick={onProviders}>{nothingConfigured?'Set up providers':'Provider status'} <ChevronRight size={14}/></button>
@@ -101,8 +117,8 @@ function SourceGroup({title,note,list,active,onPick}:{title:string;note:string;l
   return <div className="source-group">
     <div className="source-group-head"><strong>{title}</strong><small>{note}</small></div>
     {list.map(s=><button key={s.id} className={`source-item ${active?.id===s.id?'selected':''} ${s.status==='candidate'?'is-candidate':''}`} aria-pressed={active?.id===s.id} onClick={()=>onPick(s)}>
-      <span className="source-play"><Play size={16}/></span>
-      <span className="source-text"><strong>{s.title}</strong><small>{s.provider} · {KIND_LABEL[s.kind]}{s.liveStatus&&s.liveStatus!=='unknown'?` · ${LIVE_LABEL[s.liveStatus]}`:''}{s.access==='free'?' · free':''}{s.status==='candidate'?' · unconfirmed':''}</small></span>
+      <span className="source-play">{s.kind==='external'?<ExternalLink size={16}/>:<Play size={16}/>}</span>
+      <span className="source-text"><strong>{s.title}</strong><small>{s.provider} · {s.inAppBlockedReason?'EXTERNAL ONLY':KIND_LABEL[s.kind]}{s.liveStatus&&(s.liveStatus!=='unknown'||s.provenance==='public-catalog')?` · ${LIVE_LABEL[s.liveStatus]}`:''}{s.access==='free'?' · free':''}{s.status==='candidate'?' · unconfirmed':''}</small></span>
       <span className="source-activate"><ChevronRight size={16}/></span>
     </button>)}
   </div>;

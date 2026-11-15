@@ -20,8 +20,9 @@ export function GamesView(props:{
   },[events,search,league]);
   const groups:[string,string,Event[]][]=[
     ['Live now','In progress',filtered.filter(e=>e.status==='live')],
-    ['Coming up',dayLabel(date,todayDate),filtered.filter(e=>e.status==='scheduled')],
-    ['Full time','Completed',filtered.filter(e=>e.status==='final')],
+    ['Coming up',dayLabel(date,todayDate),filtered.filter(e=>e.status==='scheduled'&&!e.catalog)],
+    ['Public catalog games','Game status and playback unverified',filtered.filter(e=>e.catalog)],
+    ['Full time','Completed',filtered.filter(e=>e.status==='final'&&!e.catalog)],
     ['Postponed or canceled','Not being played as scheduled',filtered.filter(e=>e.status==='postponed'||e.status==='canceled')],
   ];
   const data=board.data;
@@ -29,8 +30,8 @@ export function GamesView(props:{
     <section className="hero">
       <div className="hero-content">
         <div className="hero-kicker"><span className="live-dot" aria-hidden="true"/> NBA · EUROPEAN SOCCER</div>
-        <h1>Every game.<br/><em>Every authorized source.</em></h1>
-        <p>Real schedules and live scores, plus the sources your configured providers can actually find for each match. Nothing is invented: if no authorized source exists, AKStreams says so.</p>
+        <h1>Every game.<br/><em>Find your feed.</em></h1>
+        <p>NBA and soccer schedules, public game feeds, official broadcasts and your imports. Pick a game, choose a feed, and try an alternate when one is unavailable.</p>
       </div>
     </section>
     <section id="fixtures" className="fixtures-area" aria-labelledby="match-center">
@@ -60,13 +61,14 @@ export function GamesView(props:{
         <button aria-pressed={!league} className={!league?'active':''} onClick={()=>props.onLeague('')}>All leagues</button>
         {leagues.map(l=><button key={l} aria-pressed={league===l} className={league===l?'active':''} onClick={()=>props.onLeague(l)}>{l}</button>)}
       </div>}
+      {data?.catalogErrors?.length? <div className="info-banner warn" role="status">Public catalog unavailable: {data.catalogErrors.join('; ')}</div>:null}
       {demo&&<div className="info-banner" role="note"><strong>Demo mode.</strong> These fixtures are fictional and exist only to exercise the interface and player. They are not real games.</div>}
       {!online&&<div className="info-banner warn" role="status"><WifiOff size={15}/> You're offline. {data?'Showing the last schedule loaded; scores are not updating.':'Reconnect to load the schedule.'}</div>}
       {board.error&&data&&online&&<div className="info-banner warn" role="status">Couldn't refresh: {board.error} Showing results from {timeAgo(board.updatedAt!)}; retrying automatically.</div>}
       {data?.partial&&!data.unavailable&&<div className="info-banner" role="status">Some leagues didn't respond ({data.errors.length}). Results may be incomplete.<details><summary>Details</summary><ul>{data.errors.map(e=><li key={e}>{e}</li>)}</ul></details></div>}
       {loading&&<div className="game-grid" aria-busy="true" aria-label="Loading games">{[1,2,3,4].map(n=><div className="skeleton game-skeleton" key={n}/>)}</div>}
       {!loading&&!data&&board.error&&<div className="empty-state" role="alert"><WifiOff size={30}/><h3>Schedule unavailable</h3><p>{board.error}</p><button className="secondary-button" onClick={props.onRefresh}><RefreshCw size={15}/> Try again</button></div>}
-      {!loading&&data?.unavailable&&<div className="empty-state" role="alert"><WifiOff size={30}/><h3>Schedule provider unavailable</h3><p>ESPN's scoreboard didn't respond for any league, so AKStreams can't tell whether games are on. This is not the same as "no games".</p><button className="secondary-button" onClick={props.onRefresh}><RefreshCw size={15}/> Try again</button></div>}
+      {!loading&&data?.unavailable&&<div className="empty-state" role="alert"><WifiOff size={30}/><h3>Schedule provider unavailable</h3><p>ESPN's scoreboard didn't respond for any league. Game status and scores are unavailable. Any public catalog listings below remain unverified.</p><button className="secondary-button" onClick={props.onRefresh}><RefreshCw size={15}/> Try again</button></div>}
       {!loading&&data&&!data.unavailable&&!filtered.length&&<div className="empty-state"><CalendarDays size={32}/>
         <h3>{events.length?'No games match your filters':`No ${sport==='all'?'NBA or soccer':sport==='soccer'?'soccer':'NBA'} games ${date===todayDate?'today':`on ${formatDay(date)}`}`}</h3>
         <p>{events.length?'Clear the search or league filter.':'Covered: NBA, Premier League, La Liga, Serie A, Bundesliga, Ligue 1 and the Champions League (times in your time zone).'}</p>
@@ -76,7 +78,7 @@ export function GamesView(props:{
         <div className="game-section-head"><h3>{title}</h3><span>{subtitle}</span></div>
         <div className="game-grid">{games.map(e=><GameCard key={e.id} event={e} onOpen={props.onOpen}/>)}</div>
       </section>)}
-      {data&&<p className="tz-note muted">Times shown in {data.timeZone.replace(/_/g,' ')}. Schedules and scores: ESPN public scoreboard.</p>}
+      {data&&<p className="tz-note muted">Times shown in {data.timeZone.replace(/_/g,' ')}. Scores: ESPN. Additional games: public catalogs, with unverified game status.</p>}
     </section>
   </main>;
 }
@@ -90,6 +92,6 @@ function GameCard({event,onOpen}:{event:Event;onOpen:(e:Event)=>void}) {
       <div className="match-vs">{hasScore(event)?<span className="score">{event.homeScore}<small>:</small>{event.awayScore}</span>:<span>VS</span>}</div>
       <div className="club"><Logo name={event.away} url={event.awayLogo}/><strong>{compactName(event.away)}</strong></div>
     </div>
-    <div className="game-card-bottom"><span>{event.sport==='soccer'?'Soccer':'Basketball'}{event.broadcasters.length?` · ${event.broadcasters.slice(0,2).join(', ')}`:''}</span><span className="card-cta">Sources <ChevronRight size={15}/></span></div>
+    <div className="game-card-bottom"><span>{event.catalog?`${event.catalog} · status unverified`:event.sport==='soccer'?'Soccer':'Basketball'}{event.broadcasters.length?` · ${event.broadcasters.slice(0,2).join(', ')}`:''}</span><span className="card-cta">Sources <ChevronRight size={15}/></span></div>
   </button>;
 }

@@ -178,7 +178,7 @@ export default function App(){
             loading={boardLoading} pollMs={boardPoll} online={online}
             onDate={d=>navigate({date:d===todayDate?null:d,league:''})} onSport={s=>navigate({sport:s,league:''})} onLeague={l=>navigate({league:l},true)}
             onDemo={d=>navigate({demo:d})} onRefresh={()=>{ if(!boardBusy) setBoardNonce(n=>n+1); }} onOpen={openGame}/>}
-      <footer className="footer">AKSTREAMS <span>·</span> local discovery engine <span>·</span> v0.3.0</footer>
+      <footer className="footer">AKSTREAMS <span>·</span> local discovery engine <span>·</span> v0.4.0</footer>
     </div>
   </div>;
 }

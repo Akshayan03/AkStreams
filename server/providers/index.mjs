@@ -1,3 +1,4 @@
+import { findPublic, publicInfo } from './public.mjs';
 import { cached, forget, forgetPrefix } from '../lib/cache.mjs';
 import { dedupeSources } from '../lib/match.mjs';
 import { redactSecrets } from '../lib/net.mjs';
@@ -8,6 +9,7 @@ import { findOfficial,officialInfo } from './official.mjs';
 import { findCustom,customInfo } from './custom.mjs';
 
 const plugins=[
+  { id:'public',find:findPublic,info:publicInfo },
   { id:'custom',find:findCustom,info:customInfo },
   { id:'official',find:findOfficial,info:officialInfo },
   { id:'youtube',find:findYouTube,info:youtubeInfo },
@@ -53,7 +55,8 @@ export async function resolveSources(event,refresh=false) {
     const providerErrors=providerResults.filter(p=>p.status==='error').map(p=>`${p.name}: ${p.detail}`);
     return {sources,providerErrors,providerResults,searchedAt:new Date().toISOString()};
   };
-  const result = await (refresh? loader() : cached(`sources:${event.id}`,90_000,loader));
+  if(refresh) forget(`sources:${event.id}`);
+  const result = await cached(`sources:${event.id}`,90_000,loader);
   // Broadcaster routes follow the latest event data, so they are not cached with the search.
   return { ...result, watch:whereToWatch(event) };
 }

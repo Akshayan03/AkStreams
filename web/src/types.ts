@@ -1,23 +1,25 @@
 export type Sport = 'all' | 'soccer' | 'basketball';
-export type GameStatus = 'live' | 'scheduled' | 'final' | 'postponed' | 'canceled';
+export type GameStatus = 'live' | 'scheduled' | 'final' | 'postponed' | 'canceled' | 'unverified';
 export type Event = {
   id: string; sport:'soccer'|'basketball'; league:string;
   home:string;away:string;homeShort:string;awayShort:string;
   homeLogo:string;awayLogo:string;homeScore:string|null;awayScore:string|null;
   kickoff:string;status:GameStatus;clock:string;venue?:string;broadcasters:string[];isDemo:boolean;
+  catalog?:string;catalogUrl?:string;
   broadcastDetails?:{name:string;type:string;market:string;region:string;lang?:string}[];
 };
 export type LiveStatus='live'|'upcoming'|'replay'|'highlights'|'unknown';
 export type Source = {
-  id:string;provider:string;title:string;kind:'hls'|'youtube'|'external';
-  url:string;videoId?:string;confidence:number;reason:string;status:'playable'|'candidate';
+  id:string;provider:string;title:string;kind:'hls'|'youtube'|'external'|'embed';
+  url:string;videoId?:string;confidence:number;reason:string;status:'playable'|'candidate'|'external-only';
   origin?:string;isTest?:boolean;
-  provenance?:'official-feed'|'owner'|'title-match'|'test';liveStatus?:LiveStatus;scheduledStart?:string;access?:'free'|'owner'|'unknown';
+  catalogUrl?:string;checkedAt?:string;availability?:'upcoming'|'ended'|'unverified'|'external-only';inAppBlockedReason?:string;
+  provenance?:'official-feed'|'owner'|'title-match'|'test'|'public-catalog';liveStatus?:LiveStatus;scheduledStart?:string;access?:'free'|'owner'|'unknown';
 };
 export type Provider = {id:string;name:string;enabled:boolean;description:string;kind?:string;
   issues?:string[];lastError?:string;lastErrorAt?:string;lastSuccessAt?:string;channelCount?:number};
 export type ProviderResult = {id:string;name:string;status:'ok'|'partial'|'skipped'|'not-configured'|'error';count:number;detail:string};
-export type EventResponse = {events:Event[];partial:boolean;unavailable?:boolean;errors:string[];fetchedAt:string;date:string;timeZone:string};
+export type EventResponse = {events:Event[];partial:boolean;unavailable?:boolean;errors:string[];fetchedAt:string;date:string;timeZone:string;catalogErrors?:string[]};
 export type WatchRoute = {name:string;type:string;market:string;region:string;service:string|null;url:string|null;access:string;accessNote:string;regionNote:string;note:string};
 export type WatchInfo = {listingRegion:string;routes:WatchRoute[];league:{label:string;url:string;access:string;note:string}|null;caveat:string};
 export type SourceResponse = {event:Event;sources:Source[];providers:Provider[];providerErrors:string[];providerResults:ProviderResult[];searchedAt:string;watch?:WatchInfo};

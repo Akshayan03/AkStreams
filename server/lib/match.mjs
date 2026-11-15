@@ -52,8 +52,8 @@ export function channelMatchesBroadcaster(channel, broadcasters = []) {
     return b.length >= 3 && (b === c || c.startsWith(`${b} `) || (b.length >= 5 && (c.includes(b) || b.includes(c))));
   });
 }
-const KIND_RANK = { hls: 2, youtube: 2, external: 1 };
-const STATUS_RANK = { playable: 2, candidate: 1 };
+const KIND_RANK = { hls: 2, youtube: 2, embed: 2, external: 1 };
+const STATUS_RANK = { playable: 2, 'external-only': 1, candidate: 1 };
 const LIVE_RANK = { live: 3, unknown: 2, upcoming: 1, replay: 1, highlights: 0 };
 const liveRank = s => LIVE_RANK[s.liveStatus] ?? 2;
 // Event-title matches first, then live over upcoming/replay, then confidence, then embeddable kinds.

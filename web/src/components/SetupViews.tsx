@@ -8,12 +8,12 @@ import {Pill} from './ui';
 export function ProvidersView({providers,demoStreams,error,loading,onRefresh}:{providers:Provider[];demoStreams:boolean;error:string;loading:boolean;onRefresh:()=>void}) {
   return <main className="main-content" id="main">
     <div className="section-intro with-action"><div><div className="eyebrow">INTEGRATIONS</div><h1>Source providers</h1>
-      <p>Independent modules search for broadcasts you're entitled to and score them against each fixture. Official FIBA feeds need no setup. Add your own sources in the app under My sources. API keys and playlists live in the server's <code>.env</code> and never reach this page.</p></div>
+      <p>Public game catalogs and official FIBA feeds need no setup. Public catalog listings are matched by both teams, competition and start time; their rights and playback remain unverified. Add your own sources in the app under My sources. API keys and playlists live in the server's <code>.env</code> and never reach this page.</p></div>
       <button className="icon-button" onClick={onRefresh} aria-label="Refresh provider status" disabled={loading}><RefreshCw size={18} className={loading?'spinning':''}/></button></div>
     {error&&<div className="alert" role="alert">{error}</div>}
     <div className="provider-grid">{providers.map(p=><article className="provider-card" key={p.id} aria-label={p.name}>
       <div className="provider-card-top"><div className="provider-symbol">{p.id==='youtube'?<Video size={22}/>:p.id==='official'?<Trophy size={22}/>:p.id==='custom'?<Link2 size={22}/>:<Radio size={22}/>}</div>
-        <Pill tone={p.lastError?'warn':p.enabled?'ok':undefined}>{p.lastError?'ERROR':p.enabled?(p.id==='official'?'ON · NO KEY':p.id==='custom'?'IN USE':'CONFIGURED'):p.id==='custom'?'EMPTY':'NOT CONFIGURED'}</Pill></div>
+        <Pill tone={p.lastError?'warn':p.enabled?'ok':undefined}>{p.lastError?'ERROR':p.enabled?((p.id==='official'||p.id==='public')?'ON · NO KEY':p.id==='custom'?'IN USE':'CONFIGURED'):p.id==='custom'?'EMPTY':'NOT CONFIGURED'}</Pill></div>
       <h3>{p.name}</h3><p>{p.description}</p>
       {p.issues&&p.issues.length>0&&<ul className="issue-list">{p.issues.map(i=><li key={i}><AlertTriangle size={13}/> {i}</li>)}</ul>}
       {p.lastError&&<div className="alert small">Last error{p.lastErrorAt?` (${timeAgo(p.lastErrorAt)})`:''}: {p.lastError}</div>}
@@ -34,7 +34,7 @@ export function ProvidersView({providers,demoStreams,error,loading,onRefresh}:{p
         <li><strong>Authorized playlists:</strong> set <code>AUTHORIZED_M3U_URLS</code> (public https URLs) or <code>AUTHORIZED_M3U_FILE</code> (a local .m3u you're entitled to use).</li>
         <li>Run <code>npm run check-config</code> to validate (add <code>-- --live</code> to test the key and playlists), then restart AKStreams.</li>
       </ol>
-      <p className="muted">AKStreams does not scrape paywalled broadcasts or bypass sign-in, DRM or geo restrictions. Without a configured provider it will honestly report that no source exists.</p>
+      <p className="muted">AKStreams does not scrape paywalled broadcasts or bypass sign-in, DRM or geo restrictions. A listing does not guarantee playback; unavailable catalogs and empty searches are reported on each game.</p>
     </div>
   </main>;
 }

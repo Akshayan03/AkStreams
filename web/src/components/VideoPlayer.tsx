@@ -1,3 +1,4 @@
+import { publicEmbedUrl, PUBLIC_FRAME_SANDBOX } from '../../../shared/public-embed.mjs';
 import {useCallback,useEffect,useRef,useState} from 'react';
 import type Hls from 'hls.js';
 import {AlertTriangle,ExternalLink,Maximize,Minimize,Play,RadioTower,RotateCcw,SkipForward,Volume2,VolumeX} from 'lucide-react';
@@ -29,13 +30,14 @@ function Provenance({source}:{source:Source}) {
     :<div className="player-badge badge-owner" role="note">ADDED BY YOU · attached to this game</div>;
   if(source.status==='candidate') return <div className="player-badge badge-candidate" role="note">UNCONFIRMED CHANNEL · this game is not verified on it</div>;
   if(source.provenance==='official-feed') return <div className={`player-badge badge-official ${source.liveStatus==='live'?'is-live':''}`} role="note">OFFICIAL · {source.origin}{live} · FREE</div>;
+  if(source.provenance==='public-catalog') return <div className="player-badge badge-candidate" role="note">PUBLIC CATALOG · {source.origin} · {source.kind==='external'?'EXTERNAL ONLY':source.availability==='upcoming'?'UPCOMING':'BROADCAST UNVERIFIED'}</div>;
   return <div className="player-badge" role="note">TITLE MATCH · {source.origin||source.provider}{live}</div>;
 }
 // YouTube embeds run sandboxed: scripts and their own origin only. No popups, top navigation,
 // forms or downloads. enablejsapi lets the page read player state over postMessage.
 const youtubeEmbed=(videoId:string)=>`https://www.youtube-nocookie.com/embed/${encodeURIComponent(videoId)}?${new URLSearchParams({autoplay:'1',playsinline:'1',rel:'0',enablejsapi:'1',origin:location.origin})}`;
 
-export function VideoPlayer({source,onNext,hasNext=false}:{source:Source|null;onNext?:()=>void;hasNext?:boolean}) {
+export function VideoPlayer({source,onNext,onResolve,hasNext=false}:{source:Source|null;onNext?:()=>void;onResolve?:()=>void;hasNext?:boolean}) {
   const frameRef=useRef<HTMLDivElement>(null);
   const videoRef=useRef<HTMLVideoElement>(null);
   const [state,setState]=useState<PlayerState>('idle');
@@ -108,7 +110,17 @@ export function VideoPlayer({source,onNext,hasNext=false}:{source:Source|null;on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   },[source?.id,source?.url,source?.kind,attempt]);
 
-  const retry=useCallback(()=>setAttempt(a=>a+1),[]);
+  useEffect(()=>{
+    if(source?.kind!=='embed') return;
+    setError('');
+    if(!publicEmbedUrl(source.url)) { setState('error');setError('This frame URL is not approved.');return; }
+    setState('loading');
+    // onLoad does not prove video playback (including cross-origin refusal pages).
+    const timer=setTimeout(()=>{setState('blocked');setError('Playback is unverified. If the game has not appeared, retry, choose another feed or open externally. Access and sandbox restrictions are not bypassed.');},START_TIMEOUT_MS);
+    return ()=>clearTimeout(timer);
+  },[source?.id,source?.url,source?.kind,attempt]);
+
+  const retry=useCallback(()=>{ setAttempt(a=>a+1); if(source?.provenance==='public-catalog') onResolve?.(); },[source?.provenance,onResolve]);
   const toggleFullscreen=useCallback(()=>{
     const frame=frameRef.current;if(!frame)return;
     if(document.fullscreenElement) { void document.exitFullscreen(); return; }
@@ -136,26 +148,31 @@ export function VideoPlayer({source,onNext,hasNext=false}:{source:Source|null;on
   </div>;
 
   const toolbar=<div className="player-toolbar">
-    <span className={`player-state state-${state}`} aria-live="polite">{source.kind==='hls'?{idle:'Ready',loading:'Connecting…',playing:'Playing',buffering:'Buffering…',paused:'Paused',blocked:'Click play to start',error:'Playback failed'}[state]:source.kind==='youtube'?'YouTube player':'External source'}</span>
+    <span className={`player-state state-${state}`} aria-live="polite">{source.kind==='hls'?{idle:'Ready',loading:'Connecting…',playing:'Playing',buffering:'Buffering…',paused:'Paused',blocked:'Click play to start',error:'Playback failed'}[state]:source.kind==='youtube'?'YouTube player':source.kind==='embed'?(state==='loading'?'Loading public player…':'Public player · playback unverified'):'External source'}</span>
     <span className="toolbar-spacer"/>
     {source.kind==='hls'&&<button className="tool-button" onClick={toggleMute} aria-label={muted?'Unmute':'Mute'} title={muted?'Unmute (m)':'Mute (m)'}>{muted?<VolumeX size={16}/>:<Volume2 size={16}/>}</button>}
-    {source.kind==='hls'&&<button className="tool-button" onClick={retry} aria-label="Reload stream" title="Reload stream"><RotateCcw size={16}/></button>}
+    {(source.kind==='hls'||source.kind==='embed')&&<button className="tool-button" onClick={retry} aria-label="Reload stream" title="Reload stream"><RotateCcw size={16}/></button>}
     {hasNext&&onNext&&<button className="tool-button" onClick={onNext} aria-label="Try next source" title="Try next source"><SkipForward size={16}/></button>}
     <a className="tool-button" href={source.url} target="_blank" rel="noopener noreferrer" aria-label="Open source in a new tab" title="Open source in a new tab"><ExternalLink size={16}/></a>
     {source.kind!=='external'&&<button className="tool-button" onClick={toggleFullscreen} aria-label={fullscreen?'Exit fullscreen':'Fullscreen'} title="Fullscreen (f)">{fullscreen?<Minimize size={16}/>:<Maximize size={16}/>}</button>}
   </div>;
 
-  return <div className="player" data-player-state={source.kind==='hls'?state:source.kind} data-source-id={source.id}>
+  return <div className="player" data-player-state={source.kind==='hls'||source.kind==='embed'?state:source.kind} data-source-id={source.id}>
     <div className="player-frame" ref={frameRef} tabIndex={0} onKeyDown={onKeyDown}
       aria-label={`Video player: ${source.title}. Keys: space play/pause, m mute, f fullscreen.`}>
       <Provenance source={source}/>
       {source.kind==='youtube'&&<iframe key={source.videoId} className="video-frame" title={source.title}
         src={youtubeEmbed(source.videoId||'')} sandbox="allow-scripts allow-same-origin allow-presentation"
         allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen referrerPolicy="strict-origin-when-cross-origin"/>}
+      {source.kind==='embed'&&publicEmbedUrl(source.url)&&<iframe key={`${source.id}:${source.url}:${attempt}`} className="video-frame" title={source.title}
+        src={publicEmbedUrl(source.url)!} sandbox={PUBLIC_FRAME_SANDBOX}
+        allow="autoplay; fullscreen; picture-in-picture" allowFullScreen referrerPolicy="no-referrer"
+        onLoad={()=>setState(s=>s==='loading'?'idle':s)}
+        onError={()=>{setState('error');setError('The public frame failed to load. Try another feed or open externally.');}}/>}
       {source.kind==='hls'&&<video ref={videoRef} controls playsInline className="video-frame" aria-label={source.title}/>}
       {source.kind==='external'&&<div className="player-placeholder">
         <div className="player-placeholder-icon"><Play size={26}/></div>
-        <h3>Opens on the provider's site</h3><p>This source can't be embedded here. It opens in a new tab on {source.origin||source.provider}, which may ask you to sign in.</p>
+        <h3>Opens on the provider's site</h3><p>{source.inAppBlockedReason||`This source can't be embedded here. It opens in a new tab on ${source.origin||source.provider}, which may ask you to sign in.`}</p>
         <a className="primary-button" target="_blank" rel="noopener noreferrer" href={source.url}>Open source <ExternalLink size={15}/></a>
       </div>}
       {source.kind==='hls'&&state==='loading'&&<div className="player-overlay" aria-hidden="true"><span className="spinner"/></div>}
@@ -170,5 +187,10 @@ export function VideoPlayer({source,onNext,hasNext=false}:{source:Source|null;on
       </div>}
     </div>
     {toolbar}
+    {source.kind==='embed'&&error&&<div className="info-banner warn" role="alert"><p>{error}</p><div className="error-actions">
+      <button className="secondary-button" onClick={retry}>Retry / refresh feeds</button>
+      {hasNext&&onNext&&<button className="secondary-button" onClick={onNext}>Next source</button>}
+      <a className="secondary-button" href={source.url} target="_blank" rel="noopener noreferrer">Open externally</a>
+    </div></div>}
   </div>;
 }

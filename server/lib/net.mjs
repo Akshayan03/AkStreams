@@ -112,7 +112,7 @@ function once(url, { method, headers, timeoutMs, maxBytes, allowAddress, signal 
   return new Promise((resolve, reject) => {
     const client = url.protocol === 'https:' ? https : http;
     const req = client.request(url, {
-      method, headers: { 'user-agent': 'AKStreams/0.3 (local)', 'accept-encoding': 'gzip, deflate, br', ...headers },
+      method, headers: { 'user-agent': 'AKStreams/0.4 (local)', 'accept-encoding': 'gzip, deflate, br', ...headers },
       lookup: guardedLookup(allowAddress), signal, timeout: timeoutMs,
     }, res => {
       const status = res.statusCode || 0;

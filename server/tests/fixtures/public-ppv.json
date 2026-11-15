@@ -1,0 +1,19 @@
+{
+  "_fixture": "SYNTHETIC TEST DATA shaped like the observed 2026-11-05 anonymous catalog. Not live evidence.",
+  "success": true,
+  "streams": [
+    {"category":"Basketball","streams":[
+      {"id":1,"name":"Orlando Magic vs. Phoenix Suns","tag":"NBA","starts_at":1793930400,"ends_at":1793944800,"always_live":0,"source_tag":"HD fixture","locale":"en","iframe":"https://taifood-blog.asia/embed/nba/2026-11-05/orl-phx","substreams":[
+        {"id":2,"name":"Orlando Magic vs. Phoenix Suns","source_tag":"SD fixture","iframe":"https://taifood-blog.asia/embed/nba/2026-11-05/orl-phx_540p"},
+        {"id":3,"name":"Miami Heat vs. Phoenix Suns","iframe":"https://taifood-blog.asia/embed/wrong-game"},
+        {"id":4,"name":"Orlando Magic vs. Phoenix Suns","iframe":"https://127.0.0.1/embed/private"}
+      ]},
+      {"id":7,"name":"NBA TV","tag":"24/7 channel","starts_at":0,"ends_at":0,"always_live":1,"iframe":"https://taifood-blog.asia/embed/nba-tv"},
+      {"id":8,"name":"Orlando Magic vs. Phoenix Suns highlights","tag":"NBA","starts_at":1793930400,"ends_at":1793944800,"iframe":"https://taifood-blog.asia/embed/highlights"}
+    ]},
+    {"category":"Football","streams":[
+      {"id":10,"name":"Atlético Madrid vs. Barcelona","tag":"LaLiga","starts_at":1794168000,"ends_at":1794182400,"iframe":"https://taifood-blog.asia/embed/laliga/2026-11-08/atm-bar","source_tag":"Fixture"}
+    ]},
+    {"category":"American Football","streams":[{"id":20,"name":"A vs. B","tag":"NFL","starts_at":1793930400,"ends_at":1793944800,"iframe":"https://taifood-blog.asia/embed/nfl"}]}
+  ]
+}

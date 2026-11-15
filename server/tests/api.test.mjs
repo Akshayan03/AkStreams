@@ -1,3 +1,4 @@
+process.env.PUBLIC_FEEDS = 'false'; // Existing regression fixtures do not contact public catalogs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync } from 'node:fs';
@@ -114,8 +115,9 @@ test('discovers, ranks and labels sources for a real-shaped event', async () => 
     'candidate:hls:TSN 1 · possible broadcaster',
   ]);
   assert.match(res.sources[2].reason, /NOT confirmed/);
-  assert.ok(res.providerResults.filter(p => p.id !== 'custom').every(p => p.status === 'ok'));
+  assert.ok(res.providerResults.filter(p => !['custom','public'].includes(p.id)).every(p => p.status === 'ok'));
   assert.equal(res.providerResults.find(p => p.id === 'custom').status, 'not-configured');
+  assert.equal(res.providerResults.find(p => p.id === 'public').status, 'not-configured');
   assert.match(res.providerResults.find(p => p.id === 'official').detail, /none name both teams/);
   assert.ok(res.watch.routes.some(r => r.name === 'TSN' && r.url === 'https://www.tsn.ca/live' && r.access === 'subscription'));
   const single = await (await get(`/api/events/${encodeURIComponent(eventId)}`)).json();

@@ -1,3 +1,4 @@
+process.env.PUBLIC_FEEDS = 'false'; // Existing regression fixtures do not contact public catalogs.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtempSync, mkdirSync, writeFileSync, readFileSync, statSync, existsSync } from 'node:fs';

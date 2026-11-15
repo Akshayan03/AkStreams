@@ -1,8 +1,10 @@
 import http from 'node:http';
+import { PUBLIC_FRAME_ORIGINS } from '../shared/public-embed.mjs';
+import { getPublicCatalog, directoryEvent, catalogMatches } from './providers/public.mjs';
 import path from 'node:path';
 import { createReadStream } from 'node:fs';
 import { stat } from 'node:fs/promises';
-import { getEvents,getDemoEvents,getEventById,isValidDate,isValidTimeZone,todayIn,SERVER_TIME_ZONE } from './providers/schedule.mjs';
+import { getEvents,getDemoEvents,getEventById,isValidDate,isValidTimeZone,todayIn,SERVER_TIME_ZONE, localDateOf } from './providers/schedule.mjs';
 import { getPlaylistChannels } from './providers/playlist.mjs';
 import { providerInfo,resolveSources,demoStreamsEnabled,forgetSources } from './providers/index.mjs';
 import { getOfficialBroadcasts } from './providers/official.mjs';
@@ -15,7 +17,7 @@ const MIME = { '.html':'text/html; charset=utf-8','.js':'text/javascript; charse
 export const CSP = [
   "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'", "img-src 'self' data: https:",
   "media-src 'self' blob: https: http:", "connect-src 'self' https: http:", "worker-src 'self' blob:",
-  "frame-src https://www.youtube-nocookie.com https://www.youtube.com", "font-src 'self'", "object-src 'none'",
+  `frame-src https://www.youtube-nocookie.com https://www.youtube.com${PUBLIC_FRAME_ORIGINS.length?` ${PUBLIC_FRAME_ORIGINS.join(' ')}`:''}`, "font-src 'self'", "object-src 'none'",
   "base-uri 'none'", "form-action 'none'", "frame-ancestors 'none'",
 ].join('; ');
 const SECURITY_HEADERS = { 'x-content-type-options':'nosniff', 'referrer-policy':'strict-origin-when-cross-origin',
@@ -140,7 +142,15 @@ export function createApp({ port, distDir, extraHosts = [], extraOrigins = [], r
         const sport=url.searchParams.get('sport')||'all';
         if(!isValidDate(date)) return send(res,{error:'Invalid date (expected YYYY-MM-DD between 2000 and 2100)'},400,cors);
         if(!['all','soccer','basketball'].includes(sport)) return send(res,{error:'Invalid sport (all, soccer or basketball)'},400,cors);
-        const result=url.searchParams.get('demo')==='1'?getDemoEvents(date,sport,tz):await getEvents(date,sport,tz);
+        const demo=url.searchParams.get('demo')==='1';
+        const result=demo?getDemoEvents(date,sport,tz):await getEvents(date,sport,tz);
+        if(!demo) {
+          const catalog=await getPublicCatalog();
+          const extra=catalog.entries.filter(e=>(sport==='all'||e.sport===sport)&&localDateOf(e.kickoff,tz)===date&&!result.events.some(game=>catalogMatches(game,e)));
+          result.events.push(...extra.map(e=>directoryEvent(e)));
+          result.events.sort((a,b)=>Date.parse(a.kickoff)-Date.parse(b.kickoff));
+          result.catalogErrors=catalog.errors;
+        }
         return send(res,result,200,cors);
       }
       const eventMatch=route.match(/^\/api\/events\/([^/]+)(\/sources)?$/);
@@ -149,8 +159,11 @@ export function createApp({ port, distDir, extraHosts = [], extraOrigins = [], r
         try { id=decodeURIComponent(eventMatch[1]); } catch { return send(res,{error:'Invalid event ID'},400,cors); }
         const parsed=id.match(EVENT_ID_RE);
         if(!parsed||!isValidDate(parsed[2])) return send(res,{error:'Invalid event ID'},400,cors);
-        const {event,errors}=await getEventById(id);
-        if(!event) return send(res,{error:errors.length?'Schedule provider unavailable; could not load this event':'Event not found',upstreamErrors:errors},errors.length?502:404,cors);
+        const directory=parsed[3].startsWith('public-ppv-');
+        const catalog=directory?await getPublicCatalog():null;
+        const entry=catalog?.entries.find(e=>e.id===parsed[3]&&e.sport===parsed[1]&&e.kickoff.slice(0,10)===parsed[2]);
+        const {event,errors}=directory?{event:entry?directoryEvent(entry):null,errors:catalog.errors}:await getEventById(id);
+        if(!event) return send(res,{error:errors.length?(directory?'Public catalog unavailable; could not load this event':'Schedule provider unavailable; could not load this event'):'Event not found',upstreamErrors:errors},errors.length?502:404,cors);
         if(!eventMatch[2]) return send(res,{event,fetchedAt:new Date().toISOString()},200,cors);
         const resolution=await resolveSources(event,url.searchParams.get('refresh')==='1');
         return send(res,{event,...resolution,providers:providerInfo()},200,cors);

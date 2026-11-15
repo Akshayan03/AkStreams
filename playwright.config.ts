@@ -26,7 +26,7 @@ export default defineConfig({
     // --disable-audio-output: in sessions without a usable audio sink (CI, sandboxed agents) Chrome's
     // media clock never advances for any video with an audio track, even a plain <video src=mp4>.
     // A null audio sink lets video decode/render be measured; audible output is NOT verified here.
-    launchOptions: { args: ['--autoplay-policy=no-user-gesture-required', ...(process.env.E2E_REAL_AUDIO ? [] : ['--disable-audio-output'])] },
+    launchOptions: { chromiumSandbox: true, ignoreDefaultArgs: ['--disable-popup-blocking','--unsafely-disable-devtools-self-xss-warnings'], args: ['--autoplay-policy=no-user-gesture-required', ...(process.env.E2E_REAL_AUDIO ? [] : ['--disable-audio-output'])] },
   },
   projects: [
     { name: 'fixture', testMatch: /fixture[-\w]*\.spec\.ts/ },
@@ -38,7 +38,7 @@ export default defineConfig({
     reuseExistingServer: false,
     timeout: 30_000,
     // Owner sources go to an isolated scratch store (reset in global setup), never config/.
-    env: { PORT: String(PORT), HOST: '127.0.0.1', DEMO_STREAM: 'true', YOUTUBE_API_KEY: '', OFFICIAL_YOUTUBE_CHANNEL_IDS: '', AUTHORIZED_M3U_URLS: '', AUTHORIZED_M3U_FILE: '',
+    env: { PORT: String(PORT), HOST: '127.0.0.1', DEMO_STREAM: 'true', PUBLIC_FEEDS: process.env.E2E_PUBLIC_FEEDS || 'false', YOUTUBE_API_KEY: '', OFFICIAL_YOUTUBE_CHANNEL_IDS: '', AUTHORIZED_M3U_URLS: '', AUTHORIZED_M3U_FILE: '',
       AKSTREAMS_SOURCES_FILE: path.join(scratch, 'e2e-sources.local.json') },
   },
 });

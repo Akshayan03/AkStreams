@@ -13,6 +13,7 @@ export function Pill({children,tone}:{children:ReactNode;tone?:'live'|'muted'|'w
   return <span className={`status-pill ${tone?`pill-${tone}`:''}`}>{children}</span>;
 }
 export function EventStatus({event}:{event:Event}) {
+  if(event.catalog) return <Pill tone="warn">{Date.parse(event.kickoff)>Date.now()?formatTime(event.kickoff):'STATUS UNVERIFIED'}</Pill>;
   if(event.isDemo&&event.status!=='live') return <Pill tone="muted">DEMO · {event.status==='final'?'FINAL':formatTime(event.kickoff)}</Pill>;
   switch(event.status) {
     case 'live': return <Pill tone="live"><span className="live-dot" aria-hidden="true"/>LIVE{event.clock&&!event.isDemo?` · ${event.clock}`:event.isDemo?' · DEMO':''}</Pill>;
